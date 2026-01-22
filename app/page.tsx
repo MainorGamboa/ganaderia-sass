@@ -13,12 +13,26 @@ import { LotesView } from "@/components/lotes-view"
 import { DetalleLoteView } from "@/components/detalle-lote-view"
 import { InventarioView } from "@/components/inventario-view"
 import { ReportesView } from "@/components/reportes-view"
+import { Loader2 } from "lucide-react"
+
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+      <Loader2 className="w-10 h-10 animate-spin text-primary" />
+      <p className="text-muted-foreground text-sm">Cargando datos...</p>
+    </div>
+  )
+}
 
 function AppContent() {
-  const { isLoggedIn, vistaActual } = useApp()
+  const { isLoggedIn, loading, vistaActual } = useApp()
 
   if (!isLoggedIn) {
     return <LoginScreen />
+  }
+
+  if (loading) {
+    return <LoadingScreen />
   }
 
   const showBack = ["perfil-animal", "registrar-evento", "detalle-lote", "agregar-animal"].includes(vistaActual)

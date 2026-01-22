@@ -9,6 +9,7 @@ import { useProduccion } from "@/hooks/use-produccion"
 import { useAcciones } from "@/hooks/use-acciones"
 import { useEventosAnimal } from "@/hooks/use-eventos"
 import { insertEvento } from "@/lib/supabase/queries/eventos"
+import { getAnimalesEnLote, getPesoPromedioLote } from "@/lib/supabase/queries/lotes"
 import type { 
   DbAnimalConEstado, 
   DbLote, 
@@ -20,6 +21,8 @@ import type {
   InsertEvento,
   InsertAnimal,
   UpdateAnimal,
+  InsertLote,
+  InsertInventario,
   TipoEvento,
 } from "@/lib/supabase/types"
 import type { Accion } from "@/lib/supabase/actions"
@@ -261,6 +264,9 @@ interface AppActions {
   agregarAnimal: (animal: Omit<Animal, "id" | "fincaId">) => Promise<void>
   actualizarAnimal: (id: string, data: Partial<Animal>) => Promise<void>
   actualizarInventario: (id: string, cantidad: number, tipo: "entrada" | "uso") => Promise<void>
+  agregarLote: (nombre: string, pesoObjetivo?: number) => Promise<Lote | null>
+  agregarInventarioItem: (item: Omit<InventarioItem, "id" | "fincaId">) => Promise<InventarioItem | null>
+  getLoteStats: (loteId: string) => Promise<{ animalesCount: number; pesoPromedio: number }>
   marcarAlertaLeida: (id: string) => void
   agregarProduccion: (litros: number, animalesOrdenados: number) => Promise<void>
   // Helpers
@@ -445,6 +451,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await produccionHook.registrar(litros, animalesOrdenados)
   }, [produccionHook])
 
+  const agregarLote = useCallback(async (nombre: string, pesoObjetivo?: number): Promise<Lote | null> => {
+    if (!fincaId) return null
+    const insertData: InsertLote = {
+      finca_id: fincaId,
+      nombre,
+      peso_objetivo: pesoObjetivo || null,
+      fecha_inicio: new Date().toISOString().split('T')[0],
+      activo: true,
+    }
+    const result = await lotesHook.agregarLote(insertData)
+    return result ? mapLote(result) : null
+  }, [fincaId, lotesHook])
+
+  const agregarInventarioItem = useCallback(async (item: Omit<InventarioItem, "id" | "fincaId">): Promise<InventarioItem | null> => {
+    if (!fincaId) return null
+    const insertData: InsertInventario = {
+      finca_id: fincaId,
+      tipo: item.tipo,
+      nombre: item.nombre,
+      cantidad: item.cantidad,
+      unidad: item.unidad,
+      minimo: item.minimo,
+      fecha_vencimiento: item.fechaVencimiento || null,
+      proveedor: item.proveedor || null,
+    }
+    const result = await inventarioHook.agregarItem(insertData)
+    return result ? mapInventario(result) : null
+  }, [fincaId, inventarioHook])
+
+  const getLoteStats = useCallback(async (loteId: string): Promise<{ animalesCount: number; pesoPromedio: number }> => {
+    try {
+      const [animales, peso] = await Promise.all([
+        getAnimalesEnLote(loteId),
+        getPesoPromedioLote(loteId),
+      ])
+      return { animalesCount: animales.length, pesoPromedio: peso }
+    } catch (err) {
+      console.error('Error getting lote stats:', err)
+      return { animalesCount: 0, pesoPromedio: 0 }
+    }
+  }, [])
+
   const getRol = useCallback(() => usuario?.rol || null, [usuario])
   const esDueno = useCallback(() => usuario?.rol === "dueno", [usuario])
 
@@ -488,6 +536,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     agregarAnimal,
     actualizarAnimal,
     actualizarInventario,
+    agregarLote,
+    agregarInventarioItem,
+    getLoteStats,
     marcarAlertaLeida,
     agregarProduccion,
     getRol,

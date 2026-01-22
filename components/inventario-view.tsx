@@ -8,18 +8,43 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Plus, Minus, Package, Pill, AlertTriangle, Check } from "lucide-react"
-import type { InventarioItem } from "@/lib/types"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Plus, Minus, Package, Pill, AlertTriangle, Check, Loader2 } from "lucide-react"
+import type { InventarioItem } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 export function InventarioView() {
-  const { inventario, actualizarInventario, esDueno } = useApp()
+  const { inventario, actualizarInventario, agregarInventarioItem, esDueno } = useApp()
   const [itemSeleccionado, setItemSeleccionado] = useState<InventarioItem | null>(null)
   const [cantidad, setCantidad] = useState("")
   const [tipoMovimiento, setTipoMovimiento] = useState<"entrada" | "uso">("uso")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [guardado, setGuardado] = useState(false)
+  
+  // New item dialog state
+  const [showNuevoItem, setShowNuevoItem] = useState(false)
+  const [nuevoTipo, setNuevoTipo] = useState<"medicina" | "alimento">("medicina")
+  const [nuevoNombre, setNuevoNombre] = useState("")
+  const [nuevaCantidad, setNuevaCantidad] = useState("")
+  const [nuevaUnidad, setNuevaUnidad] = useState("")
+  const [nuevoMinimo, setNuevoMinimo] = useState("")
+  const [nuevoProveedor, setNuevoProveedor] = useState("")
+  const [nuevaFechaVencimiento, setNuevaFechaVencimiento] = useState("")
+  const [guardandoNuevo, setGuardandoNuevo] = useState(false)
 
   const medicinas = inventario.filter((i) => i.tipo === "medicina")
   const alimentos = inventario.filter((i) => i.tipo === "alimento")
@@ -42,6 +67,39 @@ export function InventarioView() {
     setTipoMovimiento(tipo)
     setCantidad("")
     setDialogOpen(true)
+  }
+
+  const resetNuevoItemForm = () => {
+    setNuevoTipo("medicina")
+    setNuevoNombre("")
+    setNuevaCantidad("")
+    setNuevaUnidad("")
+    setNuevoMinimo("")
+    setNuevoProveedor("")
+    setNuevaFechaVencimiento("")
+  }
+
+  const handleCrearItem = async () => {
+    if (!nuevoNombre.trim() || !nuevaCantidad || !nuevaUnidad.trim() || !nuevoMinimo) return
+
+    setGuardandoNuevo(true)
+    try {
+      await agregarInventarioItem({
+        tipo: nuevoTipo,
+        nombre: nuevoNombre.trim(),
+        cantidad: Number(nuevaCantidad),
+        unidad: nuevaUnidad.trim(),
+        minimo: Number(nuevoMinimo),
+        proveedor: nuevoProveedor.trim() || undefined,
+        fechaVencimiento: nuevaFechaVencimiento || undefined,
+      })
+      setShowNuevoItem(false)
+      resetNuevoItemForm()
+    } catch (err) {
+      console.error("Error creando item:", err)
+    } finally {
+      setGuardandoNuevo(false)
+    }
   }
 
   const renderItem = (item: InventarioItem) => {
@@ -152,7 +210,13 @@ export function InventarioView() {
           {medicinas.map(renderItem)}
           {medicinas.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              No hay medicinas registradas
+              <Pill className="w-10 h-10 mx-auto text-muted-foreground/50 mb-2" />
+              <p>No hay medicinas registradas</p>
+              {esDueno() && (
+                <Button variant="link" onClick={() => { setNuevoTipo("medicina"); setShowNuevoItem(true) }}>
+                  Agregar medicina
+                </Button>
+              )}
             </div>
           )}
         </TabsContent>
@@ -162,7 +226,13 @@ export function InventarioView() {
           {alimentos.map(renderItem)}
           {alimentos.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              No hay alimentos registrados
+              <Package className="w-10 h-10 mx-auto text-muted-foreground/50 mb-2" />
+              <p>No hay alimentos registrados</p>
+              {esDueno() && (
+                <Button variant="link" onClick={() => { setNuevoTipo("alimento"); setShowNuevoItem(true) }}>
+                  Agregar alimento
+                </Button>
+              )}
             </div>
           )}
         </TabsContent>
@@ -224,10 +294,126 @@ export function InventarioView() {
         </DialogContent>
       </Dialog>
 
+      {/* Dialog para nuevo item */}
+      <Dialog open={showNuevoItem} onOpenChange={setShowNuevoItem}>
+        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Agregar al inventario</DialogTitle>
+            <DialogDescription>
+              Registra un nuevo producto en el inventario
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="tipo-item">Tipo *</Label>
+              <Select value={nuevoTipo} onValueChange={(v) => setNuevoTipo(v as "medicina" | "alimento")}>
+                <SelectTrigger id="tipo-item">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="medicina">Medicina</SelectItem>
+                  <SelectItem value="alimento">Alimento</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="nombre-item">Nombre *</Label>
+              <Input
+                id="nombre-item"
+                placeholder="Ej: Ivermectina, Concentrado Lechero"
+                value={nuevoNombre}
+                onChange={(e) => setNuevoNombre(e.target.value)}
+              />
+            </div>
+            
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="cantidad-item">Cantidad *</Label>
+                <Input
+                  id="cantidad-item"
+                  type="number"
+                  placeholder="10"
+                  value={nuevaCantidad}
+                  onChange={(e) => setNuevaCantidad(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="unidad-item">Unidad *</Label>
+                <Input
+                  id="unidad-item"
+                  placeholder="frascos, bultos, kg"
+                  value={nuevaUnidad}
+                  onChange={(e) => setNuevaUnidad(e.target.value)}
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="minimo-item">Stock minimo *</Label>
+              <Input
+                id="minimo-item"
+                type="number"
+                placeholder="5"
+                value={nuevoMinimo}
+                onChange={(e) => setNuevoMinimo(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Alerta cuando el stock baje de este nivel
+              </p>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="proveedor-item">Proveedor</Label>
+              <Input
+                id="proveedor-item"
+                placeholder="Nombre del proveedor"
+                value={nuevoProveedor}
+                onChange={(e) => setNuevoProveedor(e.target.value)}
+              />
+            </div>
+            
+            {nuevoTipo === "medicina" && (
+              <div className="space-y-2">
+                <Label htmlFor="vencimiento-item">Fecha de vencimiento</Label>
+                <Input
+                  id="vencimiento-item"
+                  type="date"
+                  value={nuevaFechaVencimiento}
+                  onChange={(e) => setNuevaFechaVencimiento(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowNuevoItem(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleCrearItem} 
+              disabled={
+                !nuevoNombre.trim() || 
+                !nuevaCantidad || 
+                !nuevaUnidad.trim() || 
+                !nuevoMinimo || 
+                guardandoNuevo
+              }
+            >
+              {guardandoNuevo ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Agregar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Boton agregar nuevo */}
       {esDueno() && (
         <div className="fixed bottom-20 right-4">
-          <Button size="lg" className="rounded-full w-14 h-14 shadow-lg">
+          <Button 
+            size="lg" 
+            className="rounded-full w-14 h-14 shadow-lg"
+            onClick={() => setShowNuevoItem(true)}
+          >
             <Plus className="w-6 h-6" />
           </Button>
         </div>

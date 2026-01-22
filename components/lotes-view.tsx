@@ -1,23 +1,65 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useApp } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ChevronRight, Plus, Scale, Target, Calculator, Beef, X } from "lucide-react"
-import { getAnimalesLote, getPesoPromedioLote } from "@/lib/mock-data"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { ChevronRight, Plus, Scale, Target, Calculator, Beef, X, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+interface LoteStats {
+  animalesCount: number
+  pesoPromedio: number
+}
+
 export function LotesView() {
-  const { lotes, seleccionarLote } = useApp()
+  const { lotes, seleccionarLote, agregarLote, getLoteStats, esDueno } = useApp()
   const [showCalculadora, setShowCalculadora] = useState(false)
   const [pesoActual, setPesoActual] = useState("")
   const [pesoObjetivo, setPesoObjetivo] = useState("")
+  
+  // Dialog state for new lote
+  const [showNuevoLote, setShowNuevoLote] = useState(false)
+  const [nuevoNombre, setNuevoNombre] = useState("")
+  const [nuevoPesoObjetivo, setNuevoPesoObjetivo] = useState("")
+  const [guardando, setGuardando] = useState(false)
+
+  // Stats per lote (loaded on mount)
+  const [loteStats, setLoteStats] = useState<Record<string, LoteStats>>({})
+  const [loadingStats, setLoadingStats] = useState(true)
 
   const lotesActivos = lotes.filter((l) => l.activo)
+
+  // Load stats for all lotes
+  useEffect(() => {
+    async function loadStats() {
+      setLoadingStats(true)
+      const stats: Record<string, LoteStats> = {}
+      for (const lote of lotesActivos) {
+        const s = await getLoteStats(lote.id)
+        stats[lote.id] = s
+      }
+      setLoteStats(stats)
+      setLoadingStats(false)
+    }
+    if (lotesActivos.length > 0) {
+      loadStats()
+    } else {
+      setLoadingStats(false)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lotes])
 
   // Calculadora simple de racion
   const calcularRacion = () => {
@@ -41,6 +83,23 @@ export function LotesView() {
 
   const resultado = calcularRacion()
 
+  const handleCrearLote = async () => {
+    if (!nuevoNombre.trim()) return
+
+    setGuardando(true)
+    try {
+      const peso = nuevoPesoObjetivo ? Number(nuevoPesoObjetivo) : undefined
+      await agregarLote(nuevoNombre.trim(), peso)
+      setShowNuevoLote(false)
+      setNuevoNombre("")
+      setNuevoPesoObjetivo("")
+    } catch (err) {
+      console.error("Error creando lote:", err)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   return (
     <div className="space-y-4 pb-20">
       <div className="flex items-center justify-between">
@@ -48,10 +107,12 @@ export function LotesView() {
           <h2 className="text-xl font-bold text-foreground">Lotes de engorde</h2>
           <p className="text-sm text-muted-foreground">{lotesActivos.length} lotes activos</p>
         </div>
-        <Button size="sm" className="gap-1">
-          <Plus className="w-4 h-4" />
-          Nuevo lote
-        </Button>
+        {esDueno() && (
+          <Button size="sm" className="gap-1" onClick={() => setShowNuevoLote(true)}>
+            <Plus className="w-4 h-4" />
+            Nuevo lote
+          </Button>
+        )}
       </div>
 
       {/* Calculadora de racion */}
@@ -131,10 +192,14 @@ export function LotesView() {
 
       {/* Lista de lotes */}
       <div className="space-y-3">
-        {lotesActivos.map((lote) => {
-          const animalesLote = getAnimalesLote(lote.id)
-          const pesoPromedio = getPesoPromedioLote(lote.id)
-          const progreso = lote.pesoObjetivo ? Math.min(100, Math.round((pesoPromedio / lote.pesoObjetivo) * 100)) : 0
+        {loadingStats && lotesActivos.length > 0 && (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        )}
+        {!loadingStats && lotesActivos.map((lote) => {
+          const stats = loteStats[lote.id] || { animalesCount: 0, pesoPromedio: 0 }
+          const progreso = lote.pesoObjetivo ? Math.min(100, Math.round((stats.pesoPromedio / lote.pesoObjetivo) * 100)) : 0
 
           return (
             <Card
@@ -162,14 +227,14 @@ export function LotesView() {
                   <div className="flex items-center gap-2">
                     <Beef className="w-4 h-4 text-muted-foreground" />
                     <div>
-                      <p className="text-lg font-bold text-foreground">{animalesLote.length}</p>
+                      <p className="text-lg font-bold text-foreground">{stats.animalesCount}</p>
                       <p className="text-xs text-muted-foreground">animales</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Scale className="w-4 h-4 text-muted-foreground" />
                     <div>
-                      <p className="text-lg font-bold text-foreground">{pesoPromedio || "-"}</p>
+                      <p className="text-lg font-bold text-foreground">{stats.pesoPromedio || "-"}</p>
                       <p className="text-xs text-muted-foreground">kg prom.</p>
                     </div>
                   </div>
@@ -182,7 +247,7 @@ export function LotesView() {
                   </div>
                 </div>
 
-                {lote.pesoObjetivo && pesoPromedio > 0 && (
+                {lote.pesoObjetivo && stats.pesoPromedio > 0 && (
                   <div className="mt-3">
                     <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
                       <span>Progreso</span>
@@ -206,9 +271,55 @@ export function LotesView() {
         <div className="text-center py-12">
           <Beef className="w-12 h-12 mx-auto text-muted-foreground/50" />
           <p className="text-muted-foreground mt-4">No hay lotes de engorde activos</p>
-          <Button variant="link">Crear primer lote</Button>
+          {esDueno() && (
+            <Button variant="link" onClick={() => setShowNuevoLote(true)}>
+              Crear primer lote
+            </Button>
+          )}
         </div>
       )}
+
+      {/* Dialog para nuevo lote */}
+      <Dialog open={showNuevoLote} onOpenChange={setShowNuevoLote}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Nuevo lote de engorde</DialogTitle>
+            <DialogDescription>
+              Crea un nuevo lote para agrupar animales de engorde
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="nombre-lote">Nombre del lote *</Label>
+              <Input
+                id="nombre-lote"
+                placeholder="Ej: Lote Marzo 2026"
+                value={nuevoNombre}
+                onChange={(e) => setNuevoNombre(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="peso-obj">Peso objetivo (kg)</Label>
+              <Input
+                id="peso-obj"
+                type="number"
+                placeholder="500"
+                value={nuevoPesoObjetivo}
+                onChange={(e) => setNuevoPesoObjetivo(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowNuevoLote(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleCrearLote} disabled={!nuevoNombre.trim() || guardando}>
+              {guardando ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Crear lote
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
