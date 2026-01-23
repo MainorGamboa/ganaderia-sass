@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ChevronRight, Scale, Target, Beef, Plus, Calendar, Loader2, X } from "lucide-react"
+import { SuplementacionSection } from "@/components/suplementacion-section"
 import type { Animal } from "@/lib/store"
 
 // Map DB animal to store Animal type
@@ -56,7 +57,7 @@ function mapDbAnimalToAnimal(db: {
 }
 
 export function DetalleLoteView() {
-  const { loteSeleccionado, seleccionarAnimal, animales, agregarEvento, esDueno } = useApp()
+  const { loteSeleccionado, seleccionarAnimal, animales, inventario, agregarEvento, esDueno, fincaActual } = useApp()
   
   // Use the lote detail hook for real data
   const loteDetalle = useLoteDetalle(loteSeleccionado?.id || null)
@@ -288,6 +289,31 @@ export function DetalleLoteView() {
           )}
         </CardContent>
       </Card>
+
+      {/* Suplementacion */}
+      {fincaActual && loteSeleccionado && (
+        <SuplementacionSection
+          fincaId={fincaActual.id}
+          loteId={loteSeleccionado.id}
+          pesoPromedio={pesoPromedio}
+          animalesCount={animalesLote.length}
+          inventario={inventario.map(i => ({
+            id: i.id,
+            finca_id: fincaActual.id,
+            tipo: i.tipo as 'medicina' | 'alimento',
+            nombre: i.nombre,
+            cantidad: i.cantidad,
+            unidad: i.unidad,
+            minimo: i.minimo,
+            costo_unitario: null,
+            moneda: 'CRC',
+            fecha_vencimiento: i.fechaVencimiento || null,
+            proveedor: i.proveedor || null,
+            created_at: new Date().toISOString(),
+          }))}
+          esDueno={esDueno()}
+        />
+      )}
 
       {/* Dialog para pesaje */}
       <Dialog open={showPesajeDialog} onOpenChange={setShowPesajeDialog}>

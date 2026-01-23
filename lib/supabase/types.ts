@@ -121,6 +121,8 @@ export interface DbInventario {
   cantidad: number
   unidad: string
   minimo: number
+  costo_unitario: number | null
+  moneda: string | null
   fecha_vencimiento: string | null
   proveedor: string | null
   created_at: string
@@ -142,6 +144,34 @@ export interface DbProduccionDiaria {
   fecha: string
   total_litros: number
   animales_ordenados: number
+}
+
+export interface DbSuplementacion {
+  id: string
+  finca_id: string
+  lote_id: string | null
+  animal_id: string | null
+  fecha: string
+  peso_promedio: number | null
+  animales_count: number
+  nota: string | null
+  created_at: string
+}
+
+export interface DbSuplementacionItem {
+  id: string
+  suplementacion_id: string
+  inventario_item_id: string | null
+  materia_prima: string
+  cantidad_por_animal: number
+  costo_unitario_override: number | null
+  porcentaje: number | null
+  created_at: string
+}
+
+// Suplementacion with items joined (for display)
+export interface DbSuplementacionConItems extends DbSuplementacion {
+  items: (DbSuplementacionItem & { inventario?: DbInventario | null })[]
 }
 
 // ==========================================
@@ -167,6 +197,8 @@ export type InsertEvento = Omit<DbEvento, 'id' | 'created_at'>
 export type InsertInventario = Omit<DbInventario, 'id' | 'created_at'>
 export type InsertInventarioMovimiento = Omit<DbInventarioMovimiento, 'id'>
 export type InsertProduccionDiaria = Omit<DbProduccionDiaria, 'id'>
+export type InsertSuplementacion = Omit<DbSuplementacion, 'id' | 'created_at'>
+export type InsertSuplementacionItem = Omit<DbSuplementacionItem, 'id' | 'created_at'>
 
 // ==========================================
 // Update Types (partial updates)
@@ -227,6 +259,16 @@ export interface Database {
         Row: DbProduccionDiaria
         Insert: InsertProduccionDiaria & { id?: string }
         Update: Partial<InsertProduccionDiaria>
+      }
+      suplementaciones: {
+        Row: DbSuplementacion
+        Insert: InsertSuplementacion & { id?: string }
+        Update: Partial<InsertSuplementacion>
+      }
+      suplementacion_items: {
+        Row: DbSuplementacionItem
+        Insert: InsertSuplementacionItem & { id?: string }
+        Update: Partial<InsertSuplementacionItem>
       }
     }
     Views: {

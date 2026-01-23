@@ -249,6 +249,7 @@ interface AppState {
   vistaActual: string
   animalSeleccionado: Animal | null
   loteSeleccionado: Lote | null
+  animalesFiltro: string
 }
 
 interface AppActions {
@@ -259,6 +260,7 @@ interface AppActions {
   setVista: (vista: string) => void
   seleccionarAnimal: (animal: Animal | null) => void
   seleccionarLote: (lote: Lote | null) => void
+  setAnimalesFiltro: (filtro: string) => void
   // Data mutations
   agregarEvento: (evento: Omit<Evento, "id" | "fincaId" | "creadoPor">) => Promise<void>
   agregarAnimal: (animal: Omit<Animal, "id" | "fincaId">) => Promise<void>
@@ -303,6 +305,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [vistaActual, setVistaActual] = useState("home")
   const [animalSeleccionado, setAnimalSeleccionado] = useState<Animal | null>(null)
   const [loteSeleccionado, setLoteSeleccionado] = useState<Lote | null>(null)
+  const [animalesFiltro, setAnimalesFiltro] = useState("todos")
   const [alertasLeidas, setAlertasLeidas] = useState<Set<string>>(new Set())
 
   // Map data to legacy format
@@ -527,11 +530,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     vistaActual,
     animalSeleccionado,
     loteSeleccionado,
+    animalesFiltro,
     login,
     logout,
     setVista,
     seleccionarAnimal,
     seleccionarLote,
+    setAnimalesFiltro,
     agregarEvento,
     agregarAnimal,
     actualizarAnimal,

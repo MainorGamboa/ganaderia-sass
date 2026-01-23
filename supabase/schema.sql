@@ -127,6 +127,8 @@ CREATE TABLE IF NOT EXISTS inventario (
   cantidad NUMERIC NOT NULL DEFAULT 0,
   unidad TEXT NOT NULL,
   minimo NUMERIC NOT NULL DEFAULT 0,
+  costo_unitario NUMERIC,
+  moneda TEXT DEFAULT 'CRC',
   fecha_vencimiento DATE,
   proveedor TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
@@ -155,6 +157,41 @@ CREATE TABLE IF NOT EXISTS produccion_diaria (
   total_litros NUMERIC NOT NULL,
   animales_ordenados INTEGER NOT NULL,
   UNIQUE(finca_id, fecha)
+);
+
+-- ============================================
+-- 10. SUPLEMENTACIONES (Feed/supplement plans)
+-- ============================================
+CREATE TABLE IF NOT EXISTS suplementaciones (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  finca_id UUID REFERENCES fincas(id) ON DELETE CASCADE NOT NULL,
+  lote_id UUID REFERENCES lotes(id) ON DELETE SET NULL,
+  animal_id UUID REFERENCES animales(id) ON DELETE SET NULL,
+  fecha DATE NOT NULL,
+  peso_promedio NUMERIC,
+  animales_count INTEGER DEFAULT 1,
+  nota TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  -- Either lote_id or animal_id must exist
+  CONSTRAINT suplementacion_target_check CHECK (lote_id IS NOT NULL OR animal_id IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_suplementaciones_finca ON suplementaciones(finca_id, fecha DESC);
+CREATE INDEX IF NOT EXISTS idx_suplementaciones_lote ON suplementaciones(lote_id);
+CREATE INDEX IF NOT EXISTS idx_suplementaciones_animal ON suplementaciones(animal_id);
+
+-- ============================================
+-- 11. SUPLEMENTACION_ITEMS (Items in a supplement plan)
+-- ============================================
+CREATE TABLE IF NOT EXISTS suplementacion_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  suplementacion_id UUID REFERENCES suplementaciones(id) ON DELETE CASCADE NOT NULL,
+  inventario_item_id UUID REFERENCES inventario(id) ON DELETE SET NULL,
+  materia_prima TEXT NOT NULL,
+  cantidad_por_animal NUMERIC NOT NULL,
+  costo_unitario_override NUMERIC,
+  porcentaje NUMERIC,
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- ============================================
@@ -262,16 +299,21 @@ INSERT INTO eventos (finca_id, animal_id, tipo, fecha, litros, peso, medicamento
   ('f1000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-000000000001', 'desparasitacion', '2025-11-15', NULL, NULL, 'Ivermectina', '10ml', NULL, NULL)
 ON CONFLICT DO NOTHING;
 
--- Inventario
-INSERT INTO inventario (id, finca_id, tipo, nombre, cantidad, unidad, minimo, fecha_vencimiento, proveedor) VALUES
-  ('c1000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Oxitetraciclina', 8, 'frascos', 5, '2026-08-15', 'VetFarma'),
-  ('c1000000-0000-0000-0000-000000000002', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Vacuna Aftosa', 25, 'dosis', 20, '2026-03-20', 'Agrovac'),
-  ('c1000000-0000-0000-0000-000000000003', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Ivermectina', 3, 'frascos', 5, '2027-01-10', 'VetFarma'),
-  ('c1000000-0000-0000-0000-000000000004', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Complejo B', 12, 'frascos', 10, '2026-12-01', 'NutriVet'),
-  ('c1000000-0000-0000-0000-000000000005', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Concentrado Lechero', 45, 'bultos', 30, NULL, 'NutriGanado'),
-  ('c1000000-0000-0000-0000-000000000006', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Sal Mineral', 8, 'bultos', 10, NULL, 'MineralVet'),
-  ('c1000000-0000-0000-0000-000000000007', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Heno de Alfalfa', 120, 'pacas', 50, NULL, 'AgroSur'),
-  ('c1000000-0000-0000-0000-000000000008', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Melaza', 15, 'galones', 20, NULL, 'Local')
+-- Inventario (with costo_unitario)
+INSERT INTO inventario (id, finca_id, tipo, nombre, cantidad, unidad, minimo, costo_unitario, moneda, fecha_vencimiento, proveedor) VALUES
+  ('c1000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Oxitetraciclina', 8, 'frascos', 5, 12500, 'CRC', '2026-08-15', 'VetFarma'),
+  ('c1000000-0000-0000-0000-000000000002', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Vacuna Aftosa', 25, 'dosis', 20, 3500, 'CRC', '2026-03-20', 'Agrovac'),
+  ('c1000000-0000-0000-0000-000000000003', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Ivermectina', 3, 'frascos', 5, 8900, 'CRC', '2027-01-10', 'VetFarma'),
+  ('c1000000-0000-0000-0000-000000000004', 'f1000000-0000-0000-0000-000000000001', 'medicina', 'Complejo B', 12, 'frascos', 10, 5600, 'CRC', '2026-12-01', 'NutriVet'),
+  ('c1000000-0000-0000-0000-000000000005', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Concentrado Lechero', 45, 'bultos', 30, 18500, 'CRC', NULL, 'NutriGanado'),
+  ('c1000000-0000-0000-0000-000000000006', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Sal Mineral', 8, 'bultos', 10, 9200, 'CRC', NULL, 'MineralVet'),
+  ('c1000000-0000-0000-0000-000000000007', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Heno de Alfalfa', 120, 'pacas', 50, 4500, 'CRC', NULL, 'AgroSur'),
+  ('c1000000-0000-0000-0000-000000000008', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Melaza', 15, 'galones', 20, 2800, 'CRC', NULL, 'Local'),
+  -- Additional feed items for supplementation (from the image)
+  ('c1000000-0000-0000-0000-000000000009', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Maiz Molido', 50, 'kg', 20, 195, 'CRC', NULL, 'Dospinos'),
+  ('c1000000-0000-0000-0000-000000000010', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Destilado de maiz', 30, 'kg', 15, 210, 'CRC', NULL, 'Local'),
+  ('c1000000-0000-0000-0000-000000000011', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Harina de Soya', 25, 'kg', 10, 350, 'CRC', NULL, 'AgroSur'),
+  ('c1000000-0000-0000-0000-000000000012', 'f1000000-0000-0000-0000-000000000001', 'alimento', 'Pollinaza', 40, 'kg', 20, 75, 'CRC', NULL, 'Local')
 ON CONFLICT DO NOTHING;
 
 -- Produccion diaria

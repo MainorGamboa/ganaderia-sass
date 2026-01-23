@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Plus, Calendar, Syringe, Baby, Scale, Milk, DollarSign, Skull, ShoppingCart, Heart, Droplets, SunMedium } from "lucide-react"
+import { SuplementacionSection } from "@/components/suplementacion-section"
 import type { EstadoAnimal, TipoEvento } from "@/lib/types"
 
 const estadoConfig: Record<EstadoAnimal, { label: string; variant: "default" | "destructive" | "secondary" | "outline" }> = {
@@ -34,7 +35,7 @@ const eventoConfig: Record<TipoEvento, { label: string; icon: typeof Calendar; c
 }
 
 export function PerfilAnimalView() {
-  const { animalSeleccionado, eventos, setVista } = useApp()
+  const { animalSeleccionado, eventos, inventario, fincaActual, esDueno, setVista } = useApp()
 
   if (!animalSeleccionado) {
     return (
@@ -169,6 +170,30 @@ export function PerfilAnimalView() {
           )}
         </CardContent>
       </Card>
+
+      {animalSeleccionado.tipo === "engorde" && fincaActual && (
+        <SuplementacionSection
+          fincaId={fincaActual.id}
+          animalId={animalSeleccionado.id}
+          pesoPromedio={animalSeleccionado.peso}
+          animalesCount={1}
+          inventario={inventario.map((item) => ({
+            id: item.id,
+            finca_id: fincaActual.id,
+            tipo: item.tipo as "medicina" | "alimento",
+            nombre: item.nombre,
+            cantidad: item.cantidad,
+            unidad: item.unidad,
+            minimo: item.minimo,
+            costo_unitario: null,
+            moneda: "CRC",
+            fecha_vencimiento: item.fechaVencimiento || null,
+            proveedor: item.proveedor || null,
+            created_at: new Date().toISOString(),
+          }))}
+          esDueno={esDueno()}
+        />
+      )}
     </div>
   )
 }

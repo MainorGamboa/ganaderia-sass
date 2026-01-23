@@ -652,4 +652,54 @@ This is high leverage, low cost.
 
 for future
 soporte para fotos para donde sea util
-crear por para vender en redes sociales directo de la app con una ai
+crear post para vender en redes sociales directo de la app con una ai
+WhatsApp para registrar eventos hace sentido?
+
+
+
+problema a resolver
+El problema real (no el que dicen en conferencias)
+	•	El productor no sabe cuánto gana por animal, solo “más o menos”
+	•	Registra cosas tarde, mal o nunca
+	•	Toma decisiones caras (inseminar, tratar, descartar) sin números
+	•	VAMPP existe, pero es:
+	•	pesado
+	•	poco amigable
+	•	pensado para técnicos, no para el dueño
+
+En San Carlos esto no es excepción, es norma.
+
+Por qué pagarían
+
+Porque cada mala decisión cuesta plata real:
+	•	Mantener una vaca improductiva meses
+	•	Repetidoras sin darse cuenta
+	•	Tratamientos que no compensan
+
+Si el sistema les dice:
+
+“Esta vaca te ha costado ₡X en 90 días”
+
+no necesitan convencimiento.
+
+MVP que sí se usa
+
+Nada de todo-en-uno.
+
+Entradas mínimas (eventos):
+	•	Parto
+	•	Servicio / inseminación
+	•	Tratamiento
+	•	Producción diaria o semanal
+	•	Venta / descarte
+
+Salidas que importan:
+	•	Ranking de vacas: rentable / neutral / pérdida
+	•	Alertas:
+	•	días abiertos altos
+	•	baja producción persistente
+	•	Costo por litro estimado (aunque falten datos)
+
+Interfaz realista:
+	•	WhatsApp para registrar eventos
+	•	Web solo para ver resultados
